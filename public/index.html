@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="logo.png" type="image/png">
+    <title>Apple Pay Payment Widget (Stripe)</title>
+    
+    <!-- Stripe.js -->
+    <script src="https://js.stripe.com/v3/"></script>
+    
+    <style>
+        /* Same styling as before - keep all CSS from previous version */
+        :root {
+            --primary-color: #000;
+            --success-color: #34C759;
+            --error-color: #FF3B30;
+            --border-radius: 12px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 600px;
+            width: 100%;
+        }
+
+        .widget-card {
+            background: white;
+            border-radius: var(--border-radius);
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            font-weight: 700;
+            color: #1a1a1a;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 16px;
+        }
+
+        .product-info {
+            background: #f7f7f7;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+        }
+
+        .product-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .product-row:last-child {
+            margin-bottom: 0;
+            padding-top: 12px;
+            border-top: 2px solid #ddd;
+            font-weight: 700;
+            font-size: 18px;
+        }
+
+        .payment-type-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+
+        .payment-type-btn {
+            flex: 1;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            background: white;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 14px;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+            transition: box-shadow 0.2s ease
+        }
+
+        .payment-type-btn.active {
+            border-color: var(--primary-color);
+            background: var(--primary-color);
+            color: white;
+            box-shadow: none;
+        }
+
+        .payment-type-btn:hover {
+            box-shadow: none;
+        }
+
+        /* Stripe Payment Request Button Container */
+        #payment-request-button {
+            margin-bottom: 20px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+        }
+
+        #payment-request-button:hover {
+            transform: translateY(-2px);
+            box-shadow: none;
+        }
+
+        .status-message {
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            display: none;
+            font-weight: 600;
+        }
+
+        .status-message.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+            display: block;
+        }
+
+        .status-message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+            display: block;
+        }
+
+        .status-message.info {
+            background: #e3f2fd;
+            color: #0d47a1;
+            border: 1px solid #2196f3;
+            display: block;
+        }
+
+        .reconciliation-section {
+            margin-top: 30px;
+            padding-top: 30px;
+            border-top: 2px solid #e0e0e0;
+        }
+
+        .reconciliation-section h3 {
+            margin-bottom: 15px;
+            color: #1a1a1a;
+        }
+
+        .transaction-detail {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .detail-label {
+            font-weight: 600;
+            color: #666;
+        }
+
+        .detail-value {
+            color: #1a1a1a;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="widget-card">
+            <div class="header">
+                <h1>🍎 Apple Pay Widget</h1>
+                <p>Powered by Stripe Payment Request API</p>
+            </div>
+
+            <!-- Product Information -->
+            <div class="product-info">
+                <div class="product-row">
+                    <span>Product</span>
+                    <span>Premium Subscription</span>
+                </div>
+                <div class="product-row">
+                    <span>Payment Type</span>
+                    <span></span>
+                </div>
+                <div class="product-row">
+                    <span>Price</span>
+                    <span></span>
+                </div>
+                <div class="product-row">
+                    <span>Tax</span>
+                    <span></span>
+                </div>
+                <div class="product-row">
+                    <span>Total</span>
+                    <span></span>
+                </div>
+            </div>
+
+            <!-- Payment Type Selector -->
+            <div class="payment-type-selector">
+                <button class="payment-type-btn active" data-type="one-time">
+                    One-Time Payment
+                </button>
+                <button class="payment-type-btn" data-type="subscription">
+                    Monthly Subscription
+                </button>
+            </div>
+
+            <!-- Stripe Payment Request Button (replaces Apple Pay button) -->
+            <div id="payment-request-button"></div>
+
+            <!-- Status Messages -->
+            <div id="status-message" class="status-message"></div>
+
+            <!-- Reconciliation Data -->
+            <div id="reconciliation-data" class="reconciliation-section" style="display: none;">
+                <h3>📊 Transaction Details</h3>
+                <div id="transaction-details"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ===================================================================
+        // Configuration - UPDATE WITH YOUR ACTUAL PRICE IDs
+        // ===================================================================
+        const CONFIG = {
+            stripePublishableKey: 'pk_test_51SWLlgKsMFuSdjjVGrbWJafSC55zJbB0JmIjb9bZdOwE7uqfg8ljjyXU0no9e56WXNoKSpcq7lotfzvqebBnbPRn00S3OW3XYn', // ← UPDATE
+            
+            // Price IDs for different payment types
+            prices: {
+                oneTime: 'price_1SWNdRKsMFuSdjjVD8VGR1vC',      // ← UPDATE: One-time payment price
+                subscription: 'price_1SWNQKKsMFuSdjjVfM4sonJN'  // ← UPDATE: Monthly subscription price
+            },
+            
+            countryCode: 'US',
+            defaultAmount: 1079, // Fallback amount in cents
+            defaultCurrency: 'usd'
+        };
+
+        let stripe;
+        let paymentRequest;
+        let paymentType = 'one-time';
+        let currentPriceDetails = null;
+
+        // ===================================================================
+        // Initialize
+        // ===================================================================
+        document.addEventListener('DOMContentLoaded', async () => {
+            console.log('[Init] Starting Stripe Payment Request Widget');
+            
+            // Initialize Stripe
+            stripe = Stripe(CONFIG.stripePublishableKey);
+            
+            // Load initial price details (one-time by default)
+            await loadPriceDetails('one-time');
+            
+            // Create Payment Request
+            createPaymentRequest();
+            
+            // Setup payment type selector
+            setupPaymentTypeSelector();
+        });
+
+        // ===================================================================
+        // Load Price Details from Stripe
+        // ===================================================================
+        async function loadPriceDetails(type) {
+            console.log('[Price Details] Loading for type:', type);
+
+            try {
+                const priceId = type === 'one-time' 
+                    ? CONFIG.prices.oneTime 
+                    : CONFIG.prices.subscription;
+
+                const response = await fetch(`/get-price-details/${priceId}`);
+                
+                if (!response.ok) {
+                    throw new Error('Failed to fetch price details');
+                }
+
+                const details = await response.json();
+                currentPriceDetails = details;
+                
+                console.log('[Price Details] Loaded:', details);
+                
+                // Update UI with fetched details
+                updateProductDisplay(details, type);
+                
+                // Update payment request with new amount
+                if (paymentRequest) {
+                    updatePaymentRequestAmount(details);
+                }
+                
+                hideStatus();
+
+            } catch (error) {
+                console.error('[Price Details] Error:', error);
+                showStatus('Error loading price details: ' + error.message, 'error');
+            }
+        }
+
+        // ===================================================================
+        // Update Product Display
+        // ===================================================================
+        function updateProductDisplay(details, type) {
+            const productInfo = document.querySelector('.product-info');
+            
+            // Determine display label based on type
+            const priceLabel = type === 'subscription' 
+                ? `$${details.amount.toFixed(2)} / month`
+                : `$${details.amount.toFixed(2)}`;
+
+            const paymentTypeLabel = type === 'subscription'
+                ? 'Monthly Subscription'
+                : 'One-Time Payment';
+
+            // Update product info display
+            productInfo.innerHTML = `
+                <div class="product-row">
+                    <span>Product</span>
+                    <span>${details.productName}</span>
+                </div>
+                <div class="product-row">
+                    <span>Payment Type</span>
+                    <span>${paymentTypeLabel}</span>
+                </div>
+                <div class="product-row">
+                    <span>Price ${type === 'subscription' ? '(per month)' : ''}</span>
+                    <span>$${details.amount.toFixed(2)}</span>
+                </div>
+                <div class="product-row">
+                    <span>Tax</span>
+                    <span>$${details.tax.toFixed(2)}</span>
+                </div>
+                <div class="product-row">
+                    <span>Total ${type === 'subscription' ? '(monthly)' : ''}</span>
+                    <span id="total-amount">$${details.total.toFixed(2)}</span>
+                </div>
+            `;
+
+            console.log('[Display] Updated for:', type, details);
+        }
+
+        // ===================================================================
+        // Create Payment Request
+        // ===================================================================
+        function createPaymentRequest() {
+            const amount = currentPriceDetails 
+                ? Math.round(currentPriceDetails.total * 100) 
+                : CONFIG.defaultAmount;
+
+            paymentRequest = stripe.paymentRequest({
+                country: CONFIG.countryCode,
+                currency: currentPriceDetails?.currency.toLowerCase() || CONFIG.defaultCurrency,
+                total: {
+                    label: 'Demo Payment Widget',
+                    amount: amount,
+                },
+                requestPayerName: true,
+                requestPayerEmail: true,
+            });
+
+            // Create Payment Request Button Element
+            const elements = stripe.elements();
+            const prButton = elements.create('paymentRequestButton', {
+                paymentRequest: paymentRequest,
+            });
+
+            // Check if Payment Request is available
+            paymentRequest.canMakePayment().then((result) => {
+                if (result) {
+                    console.log('[Init] ✓ Payment Request available:', result);
+                    prButton.mount('#payment-request-button');
+                    paymentButtonDiv = document.getElementById('payment-request-button')
+                    paymentButtonDiv.style.maxWidth = "200px";
+                    paymentButtonDiv.style.margin = "0 auto"
+                    paymentButtonDiv.style.height = "40px";
+                    paymentButtonDiv.style.justifyContent = "center";
+                    paymentButtonDiv.style.borderRadius = "12px";
+                    paymentButtonDiv.style.overflow = "hidden";
+                    paymentButtonDiv.style.transition = "transform 0.2s ease, box-shadow 0.2s ease";
+                } else {
+                    console.log('[Init] ✗ Payment Request not available');
+                    document.getElementById('payment-request-button').innerHTML = 
+                        '<div style="padding: 15px; background: #fff3cd; border-radius: 8px; color: #856404;">Payment Request API not available in this browser. Try Safari on iOS/macOS.</div>';
+                }
+            });
+
+            // Handle payment method
+            paymentRequest.on('paymentmethod', handlePaymentMethod);
+        }
+
+        // ===================================================================
+        // Update Payment Request Amount (when switching payment types)
+        // ===================================================================
+        function updatePaymentRequestAmount(details) {
+            const amount = Math.round(details.total * 100); // Convert to cents
+
+            paymentRequest.update({
+                total: {
+                    label: 'Demo Payment Widget',
+                    amount: amount,
+                },
+            });
+
+            console.log('[Payment Request] Amount updated to:', amount);
+        }
+
+        // ===================================================================
+        // Setup Payment Type Selector
+        // ===================================================================
+        function setupPaymentTypeSelector() {
+            const buttons = document.querySelectorAll('.payment-type-btn');
+            
+            buttons.forEach(button => {
+                button.addEventListener('click', async () => {
+                    // Update active state
+                    if (!button.classList.contains('active')) {
+                        document.getElementById('reconciliation-data').style.display = 'none';
+                        document.getElementById('payment-request-button').style.display = 'block';
+
+                        buttons.forEach(btn => btn.classList.remove('active'));
+                        button.classList.add('active');
+                        
+                        // Get selected type
+                        const selectedType = button.dataset.type;
+                        paymentType = selectedType;
+                        
+                        console.log('[Payment Type] Selected:', paymentType);
+                        
+                        // Load price details for selected type
+                        await loadPriceDetails(selectedType);
+                    }
+                });
+            });
+        }
+
+        // ===================================================================
+        // Handle Payment Method
+        // ===================================================================
+        async function handlePaymentMethod(event) {
+            console.log('[Payment] Processing...', paymentType);
+            showStatus('Processing payment...', 'info');
+
+            try {
+                let result;
+                
+                if (paymentType === 'one-time') {
+                    result = await processOneTimePayment(event);
+                } else {
+                    result = await processSubscription(event);
+                }
+                
+                if (result.success) {
+                    event.complete('success');
+                    
+                    // Show appropriate success message
+                    if (paymentType === 'subscription') {
+                        showStatus('✓ Subscription created successfully!', 'success');
+                    } else {
+                        showStatus('✓ Payment successful!', 'success');
+                    }
+                    
+                    // Display reconciliation for BOTH types
+                    if (paymentType === 'one-time') {
+                        await displayReconciliationData(result.paymentIntentId);
+                        document.getElementById('payment-request-button').style.display = 'none';
+                    } else {
+                        await displaySubscriptionReconciliation(result.subscriptionId);
+                        document.getElementById('payment-request-button').style.display = 'none';
+                    }
+                } else {
+                    event.complete('fail');
+                    showStatus('✗ Payment failed: ' + result.error, 'error');
+                }
+
+            } catch (error) {
+                console.error('[Payment] Error:', error);
+                event.complete('fail');
+                showStatus('✗ Payment error: ' + error.message, 'error');
+            }
+        }
+
+        // ===================================================================
+        // Process One-Time Payment (NOW USES PRICE ID)
+        // ===================================================================
+        async function processOneTimePayment(event) {
+            console.log('[One-Time Payment] Processing with Price ID...');
+
+            if (!currentPriceDetails) {
+                throw new Error('Price details not loaded');
+            }
+
+            // Step 1: Create Payment Intent with price amount
+            const amount = Math.round(currentPriceDetails.total * 100); // Convert to cents
+            
+            const createResponse = await fetch('/create-payment-intent', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    amount: amount,
+                    currency: currentPriceDetails.currency.toLowerCase(),
+                    metadata: {
+                        priceId: CONFIG.prices.oneTime,
+                        productName: currentPriceDetails.productName,
+                        paymentType: 'one-time'
+                    }
+                })
+            });
+
+            const { clientSecret, paymentIntentId } = await createResponse.json();
+            console.log('[One-Time Payment] Payment Intent created:', paymentIntentId);
+
+            // Step 2: Confirm Payment with Stripe
+            const { error, paymentIntent } = await stripe.confirmCardPayment(
+                clientSecret,
+                { payment_method: event.paymentMethod.id },
+                { handleActions: false }
+            );
+
+            if (error) {
+                console.error('[One-Time Payment] Confirmation error:', error);
+                return { success: false, error: error.message };
+            }
+
+            console.log('[One-Time Payment] ✓ Success:', paymentIntent.status);
+            return {
+                success: true,
+                paymentIntentId: paymentIntent.id,
+                status: paymentIntent.status
+            };
+        }
+
+        // ===================================================================
+        // Process Subscription (USES SUBSCRIPTION PRICE ID)
+        // ===================================================================
+        async function processSubscription(event) {
+            console.log('[Subscription] Processing with Price ID...');
+
+            if (!currentPriceDetails) {
+                throw new Error('Price details not loaded');
+            }
+
+            const response = await fetch('/create-subscription', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    email: event.payerEmail || 'test@example.com',
+                    paymentMethodId: event.paymentMethod.id,
+                    priceId: CONFIG.prices.subscription
+                })
+            });
+
+            const result = await response.json();
+            console.log('[Subscription] Result:', result);
+            
+            // Return result with subscriptionId for reconciliation
+            return {
+                success: result.success,
+                subscriptionId: result.subscriptionId,  // ← This is the key
+                customerId: result.customerId,
+                status: result.status,
+                error: result.error
+            };
+        }
+
+        // ===================================================================
+        // Display Reconciliation Data
+        // ===================================================================
+        async function displayReconciliationData(transactionId) {
+            console.log('[Reconciliation] Fetching data for:', transactionId);
+
+            try {
+                const response = await fetch(`/reconciliation/${transactionId}`);
+                const data = await response.json();
+
+                const detailsHTML = `
+                    <div class="transaction-detail">
+                        <span class="detail-label">Transaction ID:</span>
+                        <span class="detail-value">${data.transactionId}</span>
+                    </div>
+                    <div class="transaction-detail">
+                        <span class="detail-label">Amount:</span>
+                        <span class="detail-value">$${data.amount.toFixed(2)}</span>
+                    </div>
+                    <div class="transaction-detail">
+                        <span class="detail-label">Gateway Fee:</span>
+                        <span class="detail-value">$${data.fee.toFixed(2)}</span>
+                    </div>
+                    <div class="transaction-detail">
+                        <span class="detail-label">Net Amount:</span>
+                        <span class="detail-value">$${data.net.toFixed(2)}</span>
+                    </div>
+                    <div class="transaction-detail">
+                        <span class="detail-label">Status:</span>
+                        <span class="detail-value">${data.status}</span>
+                    </div>
+                    <div class="transaction-detail">
+                        <span class="detail-label">Payment Method:</span>
+                        <span class="detail-value">${data.brand || 'N/A'} ${data.last4 ? '•••• ' + data.last4 : ''}</span>
+                    </div>
+                    <div class="transaction-detail">
+                        <span class="detail-label">Created:</span>
+                        <span class="detail-value">${new Date(data.created).toLocaleString()}</span>
+                    </div>
+                `;
+
+                document.getElementById('transaction-details').innerHTML = detailsHTML;
+                document.getElementById('reconciliation-data').style.display = 'block';
+
+            } catch (error) {
+                console.error('[Reconciliation] Error:', error);
+            }
+        }
+
+        // ===================================================================
+        // Display Subscription Reconciliation Data (NEW)
+        // ===================================================================
+        async function displaySubscriptionReconciliation(subscriptionId) {
+            console.log('[Subscription Reconciliation] Fetching data for:', subscriptionId);
+
+            try {
+                const response = await fetch(`/reconciliation/subscription/${subscriptionId}`);
+                
+                if (!response.ok) {
+                    throw new Error('Failed to fetch subscription reconciliation data');
+                }
+                
+                const data = await response.json();
+
+                const detailsHTML = `
+                    <div class="transaction-detail">
+                        <span class="detail-label">Subscription ID:</span>
+                        <span class="detail-value">${data.subscriptionId}</span>
+                    </div>
+                    <div class="transaction-detail">
+                        <span class="detail-label">Customer ID:</span>
+                        <span class="detail-value">${data.customerId}</span>
+                    </div>
+                    <div class="transaction-detail">
+                        <span class="detail-label">Status:</span>
+                        <span class="detail-value" style="color: ${data.status === 'active' ? 'var(--success-color)' : 'inherit'}">
+                            ${data.status.toUpperCase()}
+                        </span>
+                    </div>
+                    <div class="transaction-detail">
+                        <span class="detail-label">Billing Interval:</span>
+                        <span class="detail-value">Every ${data.intervalCount} ${data.interval}(s)</span>
+                    </div>
+                    <div class="transaction-detail">
+                        <span class="detail-label">Subscription Payment:</span>
+                        <span class="detail-value">$${data.amount.toFixed(2)}</span>
+                    </div>
+                    <div class="transaction-detail">
+                        <span class="detail-label">Gateway Fee:</span>
+                        <span class="detail-value">$${data.fee.toFixed(2)}</span>
+                    </div>
+                    <div class="transaction-detail">
+                        <span class="detail-label">Net Amount:</span>
+                        <span class="detail-value">$${data.net.toFixed(2)}</span>
+                    </div>
+                    <div class="transaction-detail">
+                        <span class="detail-label">Payment Method:</span>
+                        <span class="detail-value">${data.brand || 'N/A'} ${data.last4 ? '•••• ' + data.last4 : ''}</span>
+                    </div>
+                    <div class="transaction-detail">
+                        <span class="detail-label">Next Payment:</span>
+                        <span class="detail-value">${new Date(data.nextPaymentDate).toLocaleDateString()}</span>
+                    </div>
+                    <div class="transaction-detail">
+                        <span class="detail-label">Created:</span>
+                        <span class="detail-value">${new Date(data.created).toLocaleString()}</span>
+                    </div>
+                `;
+
+                document.getElementById('transaction-details').innerHTML = detailsHTML;
+                document.getElementById('reconciliation-data').style.display = 'block';
+
+            } catch (error) {
+                console.error('[Subscription Reconciliation] Error:', error);
+                showStatus('Could not load reconciliation data', 'error');
+            }
+        }
+
+        // ===================================================================
+        // Show/Hide Status Message
+        // ===================================================================
+        function showStatus(message, type) {
+            const statusEl = document.getElementById('status-message');
+            statusEl.textContent = message;
+            statusEl.className = 'status-message ' + type;
+            statusEl.style.display = 'block';
+        }
+
+        function hideStatus() {
+            const statusEl = document.getElementById('status-message');
+            statusEl.style.display = 'none';
+        }
+    </script>
+</body>
+</html>
